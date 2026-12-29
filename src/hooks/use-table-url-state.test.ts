@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { resolveSearch } from '@/test-utils/data-table'
 import { type Mock, describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import { type NavigateFn, useTableUrlState } from '@/hooks/use-table-url-state'
@@ -178,6 +180,38 @@ describe('useTableUrlState', () => {
     expect(applyLastSearchFn(navigate, { filter: 'x' })).toMatchObject({
       filter: undefined,
     })
+  })
+
+  it('keeps the newest text while earlier filter navigation commits', async () => {
+    const commits: Array<() => void> = []
+    const { result, act } = await renderHook(() => {
+      const [search, setSearch] = useState<Record<string, unknown>>({})
+      const navigate: NavigateFn = (opts) =>
+        new Promise<void>((resolve) => {
+          commits.push(() => {
+            setSearch((prev) => resolveSearch(prev, opts.search))
+            resolve()
+          })
+        })
+
+      return useTableUrlState({ search, navigate })
+    })
+
+    await act(() => {
+      result.current.onGlobalFilterChange?.('l')
+    })
+    expect(result.current.globalFilter).toBe('l')
+
+    await act(() => {
+      result.current.onGlobalFilterChange?.((text) => `${text}o`)
+    })
+    expect(result.current.globalFilter).toBe('lo')
+
+    await act(commits[0])
+    expect(result.current.globalFilter).toBe('lo')
+
+    await act(commits[1])
+    expect(result.current.globalFilter).toBe('lo')
   })
 
   it('does not trim global filter when trim is false', async () => {

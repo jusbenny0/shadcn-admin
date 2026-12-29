@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { startTransition, useMemo, useOptimistic } from 'react'
 import type {
   ColumnFiltersState,
   OnChangeFn,
@@ -13,7 +13,7 @@ export type NavigateFn = (opts: {
     | SearchRecord
     | ((prev: SearchRecord) => Partial<SearchRecord> | SearchRecord)
   replace?: boolean
-}) => void
+}) => void | Promise<void>
 
 type UseTableUrlStateParams = {
   search: SearchRecord
@@ -85,8 +85,8 @@ export function useTableUrlState(
   const globalFilterEnabled = globalFilterCfg?.enabled ?? true
   const trimGlobal = globalFilterCfg?.trim ?? true
 
-  // Build initial column filters from the current search params
-  const initialColumnFilters: ColumnFiltersState = useMemo(() => {
+  // Build column filters from the current search params
+  const urlColumnFilters: ColumnFiltersState = useMemo(() => {
     const collected: ColumnFiltersState = []
     for (const cfg of columnFiltersCfg) {
       const raw = (search as SearchRecord)[cfg.searchKey]
@@ -107,8 +107,7 @@ export function useTableUrlState(
     return collected
   }, [columnFiltersCfg, search])
 
-  const [columnFilters, setColumnFilters] =
-    useState<ColumnFiltersState>(initialColumnFilters)
+  const [columnFilters, setColumnFilters] = useOptimistic(urlColumnFilters)
 
   const pagination: PaginationState = useMemo(() => {
     const rawPage = (search as SearchRecord)[pageKey]
@@ -133,27 +132,27 @@ export function useTableUrlState(
     })
   }
 
-  const [globalFilter, setGlobalFilter] = useState<string | undefined>(() => {
-    if (!globalFilterEnabled) return undefined
-    const raw = (search as SearchRecord)[globalFilterKey]
-    return typeof raw === 'string' ? raw : ''
-  })
+  const rawGlobalFilter = search[globalFilterKey]
+  const urlGlobalFilter =
+    typeof rawGlobalFilter === 'string' ? rawGlobalFilter : ''
+  const [globalFilter, setGlobalFilter] = useOptimistic(urlGlobalFilter)
 
   const onGlobalFilterChange: OnChangeFn<string> | undefined =
     globalFilterEnabled
       ? (updater) => {
           const next =
-            typeof updater === 'function'
-              ? updater(globalFilter ?? '')
-              : updater
+            typeof updater === 'function' ? updater(globalFilter) : updater
           const value = trimGlobal ? next.trim() : next
-          setGlobalFilter(value)
-          navigate({
-            search: (prev) => ({
-              ...(prev as SearchRecord),
-              [pageKey]: undefined,
-              [globalFilterKey]: value ? value : undefined,
-            }),
+          // Keep the controlled input responsive while the router loads the URL.
+          startTransition(async () => {
+            setGlobalFilter(value)
+            await navigate({
+              search: (prev) => ({
+                ...(prev as SearchRecord),
+                [pageKey]: undefined,
+                [globalFilterKey]: value ? value : undefined,
+              }),
+            })
           })
         }
       : undefined
@@ -161,8 +160,6 @@ export function useTableUrlState(
   const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
     const next =
       typeof updater === 'function' ? updater(columnFilters) : updater
-    setColumnFilters(next)
-
     const patch: Record<string, unknown> = {}
 
     for (const cfg of columnFiltersCfg) {
@@ -181,12 +178,15 @@ export function useTableUrlState(
       }
     }
 
-    navigate({
-      search: (prev) => ({
-        ...(prev as SearchRecord),
-        [pageKey]: undefined,
-        ...patch,
-      }),
+    startTransition(async () => {
+      setColumnFilters(next)
+      await navigate({
+        search: (prev) => ({
+          ...(prev as SearchRecord),
+          [pageKey]: undefined,
+          ...patch,
+        }),
+      })
     })
   }
 
@@ -208,7 +208,7 @@ export function useTableUrlState(
   }
 
   return {
-    globalFilter: globalFilterEnabled ? (globalFilter ?? '') : undefined,
+    globalFilter: globalFilterEnabled ? globalFilter : undefined,
     onGlobalFilterChange,
     columnFilters,
     onColumnFiltersChange,

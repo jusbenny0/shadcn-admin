@@ -281,6 +281,28 @@ describe('TasksTable', () => {
         .toEqual(['build docs'])
     })
 
+    it('restores text and status filters when the URL changes', async () => {
+      const docsSearch = { filter: 'docs', status: ['todo'] }
+      router.setSearch(docsSearch)
+      const { container } = await renderTable()
+      const searchInput = page.getByPlaceholder('Filter by title or ID...')
+      const statusButton = page.getByRole('button', { name: /^Status/ }).first()
+
+      router.setSearch({ filter: 'logs', status: ['canceled'] })
+      await expect.element(searchInput).toHaveValue('logs')
+      await expect.element(statusButton).toHaveTextContent('Canceled')
+      await expect
+        .poll(() => getColumnTexts(container, 'Title'))
+        .toEqual(['Zip logs'])
+
+      router.setSearch(docsSearch)
+      await expect.element(searchInput).toHaveValue('docs')
+      await expect.element(statusButton).toHaveTextContent('Todo')
+      await expect
+        .poll(() => getColumnTexts(container, 'Title'))
+        .toEqual(['build docs'])
+    })
+
     it('filters by status and by priority, alone and together', async () => {
       const { container } = await renderTable()
 
@@ -331,7 +353,7 @@ describe('TasksTable', () => {
     })
 
     it('clears the search and the filters with the reset button', async () => {
-      router.setSearch({ filter: 'fix', status: ['todo'] })
+      router.setSearch({ filter: 'fix', status: ['todo'], pageSize: 5 })
       const { container } = await renderTable()
 
       await expect
@@ -342,7 +364,7 @@ describe('TasksTable', () => {
       await expect
         .poll(() => getColumnTexts(container, 'Title'))
         .toHaveLength(5)
-      expect(router.getSearch()).toEqual({})
+      expect(router.getSearch()).toEqual({ pageSize: 5 })
       await expect
         .element(page.getByPlaceholder('Filter by title or ID...'))
         .toHaveValue('')
