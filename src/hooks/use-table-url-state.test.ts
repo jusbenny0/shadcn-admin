@@ -269,6 +269,28 @@ describe('useTableUrlState', () => {
     ])
   })
 
+  it('keeps the column filters reference when only the page changes', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const { result, act } = await renderHook(() => {
+      const [search, setSearch] = useState({ status: ['todo'], page: 1 })
+      const { columnFilters } = useTableUrlState({
+        search,
+        navigate,
+        columnFilters: [
+          { columnId: 'status', searchKey: 'status', type: 'array' },
+        ],
+      })
+      return { columnFilters, setSearch }
+    })
+    const initialFilters = result.current.columnFilters
+
+    await act(() => {
+      result.current.setSearch({ status: ['todo'], page: 2 })
+    })
+
+    expect(result.current.columnFilters).toBe(initialFilters)
+  })
+
   it('builds string column filters from search', async () => {
     const navigate = vi.fn() as Mock<NavigateFn>
     const { result } = await renderHook(() =>

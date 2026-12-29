@@ -1,4 +1,5 @@
-import { startTransition, useMemo, useOptimistic } from 'react'
+import { startTransition, useMemo, useOptimistic, useState } from 'react'
+import { deepEqual } from '@tanstack/react-router'
 import type {
   ColumnFiltersState,
   OnChangeFn,
@@ -107,7 +108,15 @@ export function useTableUrlState(
     return collected
   }, [columnFiltersCfg, search])
 
-  const [columnFilters, setColumnFilters] = useOptimistic(urlColumnFilters)
+  // Keep the same reference until the filters change, otherwise the table
+  // filters its rows again on every render
+  const [stableColumnFilters, setStableColumnFilters] =
+    useState(urlColumnFilters)
+  if (!deepEqual(stableColumnFilters, urlColumnFilters)) {
+    setStableColumnFilters(urlColumnFilters)
+  }
+
+  const [columnFilters, setColumnFilters] = useOptimistic(stableColumnFilters)
 
   const pagination: PaginationState = useMemo(() => {
     const rawPage = (search as SearchRecord)[pageKey]

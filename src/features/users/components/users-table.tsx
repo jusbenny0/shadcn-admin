@@ -66,6 +66,7 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
     features: dataTableFeatures,
     data,
     columns,
+    autoResetPageIndex: false,
     state: {
       sorting,
       pagination,
@@ -77,7 +78,12 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
     onPaginationChange,
     onColumnFiltersChange,
     onRowSelectionChange: setRowSelection,
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater)
+      if (pagination.pageIndex !== 0) {
+        onPaginationChange({ ...pagination, pageIndex: 0 })
+      }
+    },
     onColumnVisibilityChange: setColumnVisibility,
   })
 

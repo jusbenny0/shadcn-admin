@@ -372,6 +372,26 @@ describe('TasksTable', () => {
   })
 
   describe('pagination', () => {
+    it('restores a filtered second page from the URL', async () => {
+      const filteredSearch = { status: ['todo'], page: 2 }
+      router.setSearch(filteredSearch)
+      const data = buildTasks(25).map<Task>((task, index) =>
+        index < 11 ? task : { ...task, status: 'done' }
+      )
+      const { container } = await renderTable(data)
+
+      await userEvent.click(page.getByRole('button', { name: 'Reset' }))
+      await expect.element(page.getByText('Page 1 of 3').first()).toBeVisible()
+      expect(router.getSearch()).toEqual({})
+
+      router.setSearch(filteredSearch)
+      await expect.element(page.getByText('Page 2 of 2').first()).toBeVisible()
+      await expect
+        .poll(() => getColumnTexts(container, 'Title'))
+        .toEqual(['task 11'])
+      expect(router.getSearch()).toEqual(filteredSearch)
+    })
+
     it('reads the page from the URL and moves between pages', async () => {
       router.setSearch({ page: 2 })
       const { container } = await renderTable(buildTasks(25))

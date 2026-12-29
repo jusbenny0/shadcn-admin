@@ -68,6 +68,7 @@ export function TasksTable({ data }: DataTableProps) {
     features: dataTableFeatures,
     data,
     columns,
+    autoResetPageIndex: false,
     state: {
       sorting,
       columnVisibility,
@@ -78,7 +79,12 @@ export function TasksTable({ data }: DataTableProps) {
     },
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater)
+      if (pagination.pageIndex !== 0) {
+        onPaginationChange({ ...pagination, pageIndex: 0 })
+      }
+    },
     onColumnVisibilityChange: setColumnVisibility,
     globalFilterFn: (row, _columnId, filterValue) => {
       const id = String(row.getValue('id')).toLowerCase()
