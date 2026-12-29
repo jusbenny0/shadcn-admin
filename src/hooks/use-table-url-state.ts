@@ -108,15 +108,19 @@ export function useTableUrlState(
     return collected
   }, [columnFiltersCfg, search])
 
-  // Keep the same reference until the filters change, otherwise the table
-  // filters its rows again on every render
-  const [stableColumnFilters, setStableColumnFilters] =
-    useState(urlColumnFilters)
-  if (!deepEqual(stableColumnFilters, urlColumnFilters)) {
-    setStableColumnFilters(urlColumnFilters)
+  // Keep the same reference until the filters in the URL change, otherwise the
+  // table filters its rows again on every render. Compare the raw values, as
+  // `deserialize` may return objects that are never equal, such as dates.
+  const urlFilterValues = columnFiltersCfg.map((cfg) => search[cfg.searchKey])
+  const [stable, setStable] = useState({
+    values: urlFilterValues,
+    filters: urlColumnFilters,
+  })
+  if (!deepEqual(stable.values, urlFilterValues)) {
+    setStable({ values: urlFilterValues, filters: urlColumnFilters })
   }
 
-  const [columnFilters, setColumnFilters] = useOptimistic(stableColumnFilters)
+  const [columnFilters, setColumnFilters] = useOptimistic(stable.filters)
 
   const pagination: PaginationState = useMemo(() => {
     const rawPage = (search as SearchRecord)[pageKey]

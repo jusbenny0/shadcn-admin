@@ -66,6 +66,7 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
     features: dataTableFeatures,
     data,
     columns,
+    // useTableUrlState resets the page; remove this for local-only state
     autoResetPageIndex: false,
     state: {
       sorting,

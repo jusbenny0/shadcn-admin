@@ -291,6 +291,32 @@ describe('useTableUrlState', () => {
     expect(result.current.columnFilters).toBe(initialFilters)
   })
 
+  it('supports deserialize returning a new object on every call', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const day = '2026-01-02T00:00:00.000Z'
+    const { result, rerender } = await renderHook(() =>
+      useTableUrlState({
+        search: { days: [day] },
+        navigate,
+        columnFilters: [
+          {
+            columnId: 'day',
+            searchKey: 'days',
+            type: 'array',
+            deserialize: (value) =>
+              (value as string[]).map((item) => new Date(item)),
+          },
+        ],
+      })
+    )
+    const initialFilters = result.current.columnFilters
+
+    await rerender()
+
+    expect(initialFilters).toEqual([{ id: 'day', value: [new Date(day)] }])
+    expect(result.current.columnFilters).toBe(initialFilters)
+  })
+
   it('builds string column filters from search', async () => {
     const navigate = vi.fn() as Mock<NavigateFn>
     const { result } = await renderHook(() =>
